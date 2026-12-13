@@ -1,7 +1,9 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
-torch>=2.2.0,<2.6.0
-streamlit>=1.35.0
-transformers>=4.40.0,<4.50.0
-feedparser>=6.0.11
-pandas>=2.2.0
-plotly>=5.20.0
+torch
+streamlit
+transformers
+yfinance
+feedparser
+pandas
+plotly
+scipy
