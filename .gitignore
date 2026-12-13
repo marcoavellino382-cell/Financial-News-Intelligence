@@ -1,0 +1,31 @@
+# File di sistema macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Cache e file compilati di Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Ambienti virtuali (nel caso li creassi in futuro)
+venv/
+env/
+.venv/
+ENV/
+
+# Segreti e configurazioni locali di Streamlit
+.streamlit/secrets.toml
+
+# Cache dei modelli Hugging Face / PyTorch
+.cache/
+*.bin
+*.safetensors
+
+# Editor e IDE (VS Code, PyCharm)
+.vscode/
+.idea/
+*.swp
+*.swo
