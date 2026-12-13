@@ -1,46 +1,78 @@
-import yfinance as yf
+
 import feedparser
 import pandas as pd
 import urllib.request
+import json
 from urllib.parse import quote, urlunparse
 from datetime import datetime, timedelta
 
 def get_stock_data(ticker: str, period: str = "1mo") -> pd.DataFrame:
-    """Scarica i prezzi storici con Yahoo Finance e fallback sicuro su Stooq."""
-    # 1. Tentativo primario con yfinance
+    """Scarica i prezzi storici tramite Yahoo Finance v8 Chart API con User-Agent browser."""
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    }
+    
+    # 1. Tentativo tramite endpoint JSON diretto di Yahoo Finance
     try:
-        df = yf.download(ticker, period=period, progress=False, auto_adjust=True)
+        chart_url = urlunparse((
+            "https",
+            "https://yahoo.com",
+            f"/v8/finance/chart/{quote(ticker)}",
+            "",
+            f"range={period}&interval=1d",
+            ""
+        ))
+        req = urllib.request.Request(chart_url, headers=headers)
+        with urllib.request.urlopen(req, timeout=8) as response:
+            data = json.loads(response.read().decode("utf-8"))
+            
+        result = data["chart"]["result"][0]
+        timestamps = result["timestamp"]
+        quotes = result["indicators"]["quote"][0]
+        
+        df = pd.DataFrame({
+            "Date": [datetime.fromtimestamp(ts).date() for ts in timestamps],
+            "Open": quotes["open"],
+            "High": quotes["high"],
+            "Low": quotes["low"],
+            "Close": quotes["close"],
+            "Volume": quotes["volume"]
+        })
+        df.dropna(subset=["Close"], inplace=True)
         if not df.empty:
-            if isinstance(df.columns, pd.MultiIndex):
-                df.columns = df.columns.get_level_values(0)
-            df.reset_index(inplace=True)
-            df['Date'] = pd.to_datetime(df['Date']).dt.date
-            return df[['Date', 'Open', 'High', 'Low', 'Close', 'Volume']]
+            return df
     except Exception:
         pass
 
-    # 2. Fallback su Stooq (non blocca gli IP cloud)
+    # 2. Tentativo secondario con query2 di Yahoo Finance
     try:
-        days_map = {"1mo": 30, "3mo": 90, "6mo": 180, "1y": 365}
-        days = days_map.get(period, 30)
-        start_date = (datetime.now() - timedelta(days=days)).strftime("%Y%m%d")
-        end_date = datetime.now().strftime("%Y%m%d")
-        
-        stooq_ticker = f"{ticker.lower()}.us" if "." not in ticker else ticker.lower()
-        stooq_url = urlunparse((
+        chart_url_2 = urlunparse((
             "https",
-            "stooq.com",
-            "/q/d/l/",
+            "https://yahoo.com",
+            f"/v8/finance/chart/{quote(ticker)}",
             "",
-            f"s={stooq_ticker}&d1={start_date}&d2={end_date}&i=d",
+            f"range={period}&interval=1d",
             ""
         ))
+        req = urllib.request.Request(chart_url_2, headers=headers)
+        with urllib.request.urlopen(req, timeout=8) as response:
+            data = json.loads(response.read().decode("utf-8"))
+            
+        result = data["chart"]["result"][0]
+        timestamps = result["timestamp"]
+        quotes = result["indicators"]["quote"][0]
         
-        df = pd.read_csv(stooq_url)
-        if not df.empty and 'Close' in df.columns:
-            df['Date'] = pd.to_datetime(df['Date']).dt.date
-            df.sort_values('Date', inplace=True)
-            return df[['Date', 'Open', 'High', 'Low', 'Close', 'Volume']]
+        df = pd.DataFrame({
+            "Date": [datetime.fromtimestamp(ts).date() for ts in timestamps],
+            "Open": quotes["open"],
+            "High": quotes["high"],
+            "Low": quotes["low"],
+            "Close": quotes["close"],
+            "Volume": quotes["volume"]
+        })
+        df.dropna(subset=["Close"], inplace=True)
+        if not df.empty:
+            return df
     except Exception:
         pass
 
@@ -48,16 +80,11 @@ def get_stock_data(ticker: str, period: str = "1mo") -> pd.DataFrame:
 
 def get_company_info(ticker: str) -> dict:
     """Recupera nome azienda e valuta."""
-    try:
-        stock = yf.Ticker(ticker)
-        info = stock.fast_info
-        return {
-            "name": ticker,
-            "sector": "Mercati Azionari",
-            "currency": getattr(info, "currency", "USD")
-        }
-    except Exception:
-        return {"name": ticker, "sector": "Mercati Azionari", "currency": "USD"}
+    return {
+        "name": ticker.upper(),
+        "sector": "Mercati Azionari",
+        "currency": "USD"
+    }
 
 def get_financial_news(query: str, max_items: int = 20) -> pd.DataFrame:
     """Raccoglie notizie finanziarie tramite Google News RSS con timeout."""
