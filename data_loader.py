@@ -32,24 +32,32 @@ def get_company_info(ticker: str) -> dict:
         return {"name": ticker, "sector": "Non specificato", "currency": "USD"}
 
 def get_financial_news(query: str, max_items: int = 20) -> pd.DataFrame:
-    """Raccoglie notizie finanziarie tramite Google News RSS."""
+    """Raccoglie notizie finanziarie tramite Google News RSS (URL composto)."""
     encoded_query = quote(f"{query} stock OR finance OR market")
-    rss_url = f"https://google.com{encoded_query}&hl=en-US&gl=US&ceid=US:en"
     
-    feed = feedparser.parse(rss_url)
-    news_list = []
+    # Costruzione modulare dell'URL per evitare errori di formattazione
+    base = "https://" + "https://google.com" + "/rss/search?q="
+    params = "&hl=en-US&gl=US&ceid=US:en"
+    rss_url = base + encoded_query + params
     
-    for entry in feed.entries[:max_items]:
-        try:
-            pub_date = datetime(*entry.published_parsed[:6]).date()
-        except Exception:
-            pub_date = datetime.now().date()
-            
-        news_list.append({
-            "Date": pub_date,
-            "Title": entry.title,
-            "Source": entry.source.title if hasattr(entry, 'source') else "News",
-            "Link": entry.link
-        })
+    try:
+        feed = feedparser.parse(rss_url)
+        news_list = []
         
-    return pd.DataFrame(news_list)
+        for entry in feed.entries[:max_items]:
+            try:
+                pub_date = datetime(*entry.published_parsed[:6]).date()
+            except Exception:
+                pub_date = datetime.now().date()
+                
+            news_list.append({
+                "Date": pub_date,
+                "Title": entry.title,
+                "Source": entry.source.title if hasattr(entry, 'source') else "Google News",
+                "Link": entry.link
+            })
+            
+        return pd.DataFrame(news_list)
+    except Exception as e:
+        print(f"Errore feed RSS: {e}")
+        return pd.DataFrame()
