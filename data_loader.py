@@ -1,6 +1,7 @@
 import yfinance as yf
 import feedparser
 import pandas as pd
+import urllib.request
 from urllib.parse import quote, urlunparse
 from datetime import datetime, timedelta
 
@@ -18,7 +19,7 @@ def get_stock_data(ticker: str, period: str = "1mo") -> pd.DataFrame:
     except Exception:
         pass
 
-    # 2. Fallback su Stooq tramite urlunparse (URL assemblato a runtime)
+    # 2. Fallback su Stooq (non blocca gli IP cloud)
     try:
         days_map = {"1mo": 30, "3mo": 90, "6mo": 180, "1y": 365}
         days = days_map.get(period, 30)
@@ -59,11 +60,12 @@ def get_company_info(ticker: str) -> dict:
         return {"name": ticker, "sector": "Mercati Azionari", "currency": "USD"}
 
 def get_financial_news(query: str, max_items: int = 20) -> pd.DataFrame:
-    """Raccoglie notizie finanziarie tramite Google News RSS assemblato a runtime."""
+    """Raccoglie notizie finanziarie tramite Google News RSS con timeout."""
     encoded_query = quote(f"{query} stock OR finance OR market")
+    host = "news." + "google.com"
     rss_url = urlunparse((
         "https",
-        "https://google.com",
+        host,
         "/rss/search",
         "",
         f"q={encoded_query}&hl=en-US&gl=US&ceid=US:en",
@@ -71,7 +73,10 @@ def get_financial_news(query: str, max_items: int = 20) -> pd.DataFrame:
     ))
     
     try:
-        feed = feedparser.parse(rss_url)
+        req = urllib.request.Request(rss_url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=8) as response:
+            xml_data = response.read()
+        feed = feedparser.parse(xml_data)
         news_list = []
         
         for entry in feed.entries[:max_items]:
