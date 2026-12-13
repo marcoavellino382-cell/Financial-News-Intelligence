@@ -2,16 +2,16 @@ import streamlit as st
 from transformers import pipeline
 import pandas as pd
 
-@st.cache_resource(show_spinner="Caricamento modello FinBERT in corso...")
+@st.cache_resource(show_spinner="Caricamento modello NLP finanziario...")
 def load_sentiment_model():
-    """Carica FinBERT per l'analisi del sentiment finanziario."""
-    return pipeline("sentiment-analysis", model="ProsusAI/finbert")
+    """Carica DistilRoBERTa Financial Sentiment (veloce e leggero per cloud)."""
+    return pipeline(
+        "sentiment-analysis", 
+        model="mrm8488/distilroberta-finetuned-financial-news-sentiment-analysis"
+    )
 
 def classify_sector_and_event(title: str) -> tuple:
-    """
-    Classifica settore ed evento rilevante tramite regole semantiche veloci 
-    (ottimizzato per evitare out-of-memory su Streamlit Cloud).
-    """
+    """Classifica settore ed evento rilevante tramite regole semantiche veloci."""
     t = title.lower()
     
     # 1. Individuazione Eventi Rilevanti
@@ -47,7 +47,7 @@ def classify_sector_and_event(title: str) -> tuple:
     return sector, event
 
 def analyze_news_dataframe(df_news: pd.DataFrame) -> pd.DataFrame:
-    """Applica FinBERT e la classificazione eventi/settori al DataFrame delle news."""
+    """Applica il modello NLP e la classificazione eventi/settori al DataFrame delle news."""
     if df_news.empty:
         return df_news
 
@@ -66,7 +66,6 @@ def analyze_news_dataframe(df_news: pd.DataFrame) -> pd.DataFrame:
         label = res['label'].capitalize() # Positive, Negative, Neutral
         conf = round(res['score'], 3)
         
-        # Punteggio numerico (-1 a +1) per correlazione con il prezzo
         if label == "Positive":
             num_score = conf
         elif label == "Negative":
